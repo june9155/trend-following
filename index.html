@@ -101,6 +101,10 @@
           <label>종목명</label>
           <input id="cand-name" placeholder="예: 삼성전자">
         </div>
+        <div style="flex:0 0 110px;">
+          <label>종목코드 (6자리)</label>
+          <input id="cand-code" placeholder="005930" maxlength="6" style="letter-spacing:2px;">
+        </div>
         <div>
           <label>예상 매매가 (원)</label>
           <input id="cand-price" type="number" placeholder="예: 75000">
@@ -120,7 +124,7 @@
       <div class="scroll-x">
         <table>
           <thead><tr>
-            <th>종목명</th><th>예상 매매가</th><th>메모</th><th>등록일</th><th></th>
+            <th>종목명</th><th>종목코드</th><th>예상 매매가</th><th>메모</th><th>등록일</th><th></th>
           </tr></thead>
           <tbody id="cand-table"></tbody>
         </table>
@@ -206,6 +210,10 @@
           <input id="pos-name" placeholder="예: 삼성전자" list="cand-name-list">
           <datalist id="cand-name-list"></datalist>
         </div>
+        <div style="flex:0 0 110px;">
+          <label>종목코드 (6자리)</label>
+          <input id="pos-code" placeholder="005930" maxlength="6" style="letter-spacing:2px;">
+        </div>
         <div>
           <label>매수가 (원)</label>
           <input id="pos-buyprice" type="number">
@@ -229,7 +237,10 @@
     </div>
 
     <div class="card">
-      <h2>매매 기록</h2>
+      <div class="flexbetween" style="margin-bottom:14px;">
+        <h2 style="margin:0;">매매 기록</h2>
+        <button class="btn ghost small" id="refresh-prices">📡 현재가 새로고침</button>
+      </div>
       <div class="grid grid-4" id="summary-out" style="margin-bottom:16px;"></div>
       <div class="scroll-x">
         <table>
@@ -305,6 +316,7 @@ function renderCandidates(){
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${c.name}</td>
+      <td style="font-family:monospace;color:var(--sub);">${c.code||''}</td>
       <td>${fmt(c.price)}원</td>
       <td style="text-align:left;color:var(--sub);">${c.memo||''}</td>
       <td>${c.date}</td>
@@ -316,11 +328,12 @@ function renderCandidates(){
 }
 $('#cand-add').addEventListener('click', ()=>{
   const name = $('#cand-name').value.trim();
+  const code = $('#cand-code').value.trim();
   const price = parseFloat($('#cand-price').value);
   const memo = $('#cand-memo').value.trim();
   if(!name || !price){ alert('종목명과 예상 매매가를 입력하세요.'); return; }
-  candidates.push({id:Date.now(), name, price, memo, date: todayStr()});
-  $('#cand-name').value=''; $('#cand-price').value=''; $('#cand-memo').value='';
+  candidates.push({id:Date.now(), name, code, price, memo, date: todayStr()});
+  $('#cand-name').value=''; $('#cand-code').value=''; $('#cand-price').value=''; $('#cand-memo').value='';
   saveAll(); renderCandidates();
 });
 $('#cand-table').addEventListener('click', e=>{
@@ -334,6 +347,7 @@ $('#cand-table').addEventListener('click', e=>{
     $('nav button[data-page="trading"]').classList.add('active');
     $('#page-trading').classList.add('active');
     $('#pos-name').value = c.name;
+    $('#pos-code').value = c.code||'';
     $('#pos-buyprice').value = c.price;
     updateQtySuggestion();
   }
@@ -417,6 +431,7 @@ if(!$('#pos-date').value) $('#pos-date').value = todayStr();
 
 $('#pos-add').addEventListener('click', ()=>{
   const name = $('#pos-name').value.trim();
+  const stockCode = $('#pos-code').value.trim();
   const buyPrice = parseFloat($('#pos-buyprice').value);
   const qty = parseFloat($('#pos-qty').value);
   const units = parseFloat($('#pos-units').value)||1;
@@ -425,13 +440,13 @@ $('#pos-add').addEventListener('click', ()=>{
   const stopPct = parseFloat(settings.stop)||8;
   const rr = parseFloat(settings.rr)||3;
   positions.push({
-    id: Date.now(), name, buyPrice, qty, units, date,
+    id: Date.now(), name, stockCode, buyPrice, qty, units, date,
     currentPrice: buyPrice,
     stopLossPrice: buyPrice*(1-stopPct/100),
     targetPrice: buyPrice*(1+(stopPct/100)*rr),
     status: 'open'
   });
-  $('#pos-name').value=''; $('#pos-buyprice').value=''; $('#pos-qty').value='';
+  $('#pos-name').value=''; $('#pos-code').value=''; $('#pos-buyprice').value=''; $('#pos-qty').value='';
   saveAll(); renderPositions();
 });
 
@@ -496,6 +511,43 @@ $('#pos-table').addEventListener('click', e=>{
   }
   saveAll(); renderPositions(); renderLevel(); renderCalc();
 });
+
+/* ============ 한국투자증권 API 현재가 조회 ============ */
+async function fetchPrice(code) {
+  const res = await fetch(`/.netlify/functions/stock-price?code=${code}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '조회 실패');
+  return data.price;
+}
+
+async function refreshAllPrices() {
+  const btn = $('#refresh-prices');
+  const targets = positions.filter(p => p.status === 'open' && p.stockCode && /^\d{6}$/.test(p.stockCode));
+  if (!targets.length) {
+    alert('종목코드(6자리)가 입력된 진행중 포지션이 없습니다.');
+    return;
+  }
+  btn.textContent = '조회 중...';
+  btn.disabled = true;
+  let ok = 0, fail = 0;
+  for (const p of targets) {
+    try {
+      p.currentPrice = await fetchPrice(p.stockCode);
+      ok++;
+    } catch(e) {
+      console.warn(`${p.name}(${p.stockCode}):`, e.message);
+      fail++;
+    }
+    await new Promise(r => setTimeout(r, 350));
+  }
+  saveAll();
+  renderPositions();
+  const msg = `✓ ${ok}개 업데이트${fail ? ' / ✗ ' + fail + '개 실패' : ''}`;
+  btn.textContent = msg;
+  setTimeout(() => { btn.textContent = '📡 현재가 새로고침'; btn.disabled = false; }, 4000);
+}
+
+$('#refresh-prices').addEventListener('click', refreshAllPrices);
 
 /* ============ 초기화 ============ */
 function initSettingsForm(){
