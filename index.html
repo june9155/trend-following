@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>깡토식 추세추종 매매 관리</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --border:#2a2f3a;
+    --text:#e7e9ee; --sub:#9aa3b2; --accent:#4f8cff; --green:#2ecc71;
+    --red:#ff5c5c; --yellow:#f5c518; --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--bg);color:var(--text);}
+  header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  header h1{font-size:18px;margin:0;}
+  header p{margin:2px 0 0;color:var(--sub);font-size:12px;}
+  nav{display:flex;gap:8px;padding:12px 24px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap;}
+  nav button{background:transparent;border:1px solid var(--border);color:var(--sub);padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;}
+  nav button.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+  main{padding:20px 24px 60px;max-width:1180px;margin:0 auto;}
+  .page{display:none;} .page.active{display:block;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:18px;}
+  .card h2{font-size:15px;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+  .card h2 .badge{font-size:11px;background:var(--panel2);color:var(--sub);padding:2px 8px;border-radius:20px;font-weight:500;}
+  .grid{display:grid;gap:12px;}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  @media (max-width:760px){.grid-3,.grid-4{grid-template-columns:1fr 1fr;}}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px;}
+  input,select{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:9px 10px;border-radius:7px;font-size:13px;}
+  input:focus,select:focus{outline:none;border-color:var(--accent);}
+  .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+  .row > div{flex:1;min-width:120px;}
+  button.btn{background:var(--accent);color:#fff;border:none;padding:9px 16px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;}
+  button.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text);}
+  button.btn.danger{background:transparent;border:1px solid var(--red);color:var(--red);}
+  button.btn.small{padding:5px 10px;font-size:12px;}
+  button.btn.green{background:var(--green);color:#08230f;}
+  button.btn.red{background:var(--red);color:#2a0808;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+  th{color:var(--sub);font-weight:600;text-align:right;}
+  th:first-child,td:first-child{text-align:left;}
+  td:first-child{text-align:left;font-weight:600;}
+  .pos{color:var(--green);} .neg{color:var(--red);}
+  .stat{background:var(--panel2);border-radius:8px;padding:12px 14px;}
+  .stat .label{font-size:11px;color:var(--sub);margin-bottom:4px;}
+  .stat .value{font-size:18px;font-weight:700;}
+  .stat .value.small{font-size:14px;}
+  .checklist label.item{display:flex;align-items:center;gap:8px;background:var(--panel2);padding:9px 10px;border-radius:7px;margin-bottom:7px;cursor:pointer;font-size:13px;color:var(--text);}
+  .checklist input{width:auto;}
+  .tag{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+  .tag.win{background:rgba(46,204,113,.15);color:var(--green);}
+  .tag.loss{background:rgba(255,92,92,.15);color:var(--red);}
+  .tag.open{background:rgba(245,197,24,.15);color:var(--yellow);}
+  .empty{color:var(--sub);font-size:13px;padding:20px;text-align:center;}
+  .help{font-size:12px;color:var(--sub);line-height:1.6;margin:0 0 10px;}
+  .levelbar{display:flex;gap:6px;margin:10px 0;}
+  .levelbar div{flex:1;height:10px;border-radius:4px;background:var(--panel2);}
+  .levelbar div.on{background:var(--accent);}
+  .flexbetween{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+  .scroll-x{overflow-x:auto;}
+  .toggle-group{display:flex;gap:10px;margin:10px 0;}
+  .toggle-btn{flex:1;text-align:center;padding:16px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--sub);cursor:pointer;font-weight:700;font-size:14px;}
+  .toggle-btn .sub{display:block;font-size:11px;font-weight:500;color:var(--sub);margin-top:4px;}
+  .toggle-btn.active{border-color:var(--accent);background:rgba(79,140,255,.12);color:var(--text);}
+  .toggle-btn.active.bull{border-color:var(--green);background:rgba(46,204,113,.12);}
+  .toggle-btn.active.bear{border-color:var(--red);background:rgba(255,92,92,.12);}
+  .unit-formula{display:flex;align-items:center;justify-content:center;gap:14px;font-size:22px;font-weight:800;margin:16px 0 6px;flex-wrap:wrap;}
+  .unit-formula .op{color:var(--sub);font-size:16px;font-weight:500;}
+  .unit-formula .box{background:var(--panel2);border-radius:8px;padding:10px 18px;text-align:center;}
+  .unit-formula .box .tag2{display:block;font-size:11px;color:var(--sub);font-weight:500;margin-top:2px;}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{margin-left:4px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📈 깡토식 추세추종 매매 관리</h1>
+    <p>2% 룰 · -8% 손절(1:3) · 시장 유닛(장세판단) + 종목 유닛(점진적 베팅) 합산형 트레이딩 대시보드</p>
+  </div>
+  <div style="font-size:12px;color:var(--sub)">데이터는 이 브라우저(localStorage)에만 저장됩니다</div>
+</header>
+
+<nav>
+  <button data-page="candidates" class="active">① 추세추종 후보 종목</button>
+  <button data-page="trading">② 추세추종 매매</button>
+</nav>
+
+<main>
+
+  <!-- ============ PAGE 1: CANDIDATES ============ -->
+  <section class="page active" id="page-candidates">
+    <div class="card">
+      <h2>후보 종목 추가</h2>
+      <p class="help">추세추종 매매 가능성이 있는 관심 종목과 예상 매수가(돌파 매매가)를 기록해두는 와치리스트입니다.</p>
+      <div class="row">
+        <div>
+          <label>종목명</label>
+          <input id="cand-name" placeholder="예: 삼성전자">
+        </div>
+        <div>
+          <label>예상 매매가 (원)</label>
+          <input id="cand-price" type="number" placeholder="예: 75000">
+        </div>
+        <div style="flex:2;">
+          <label>메모 (돌파 조건, 매매 근거 등)</label>
+          <input id="cand-memo" placeholder="예: 52주 신고가 돌파 시 매수">
+        </div>
+        <div style="flex:0 0 auto;">
+          <button class="btn" id="cand-add">추가</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>후보 종목 리스트 <span class="badge" id="cand-count">0개</span></h2>
+      <div class="scroll-x">
+        <table>
+          <thead><tr>
+            <th>종목명</th><th>예상 매매가</th><th>메모</th><th>등록일</th><th></th>
+          </tr></thead>
+          <tbody id="cand-table"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="cand-empty" style="display:none;">등록된 후보 종목이 없습니다.</div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2: TRADING ============ -->
+  <section class="page" id="page-trading">
+
+    <div class="card">
+      <h2>자금 관리 설정 <span class="badge">2% 룰 · -8% 손절</span></h2>
+      <div class="row">
+        <div>
+          <label>시드머니 (총 운용 자금, 원)</label>
+          <input id="set-seed" type="number" placeholder="예: 100000000">
+        </div>
+        <div>
+          <label>1회 매매 최대 손실율 (%)</label>
+          <input id="set-risk" type="number" value="2" step="0.1">
+        </div>
+        <div>
+          <label>기본 손절율 (%)</label>
+          <input id="set-stop" type="number" value="8" step="0.1">
+        </div>
+        <div>
+          <label>손익비 (목표 / 손절, 기본 1:3)</label>
+          <input id="set-rr" type="number" value="3" step="0.1">
+        </div>
+        <div>
+          <label>총 유닛 수</label>
+          <input id="set-units" type="number" value="5" step="1" min="1">
+        </div>
+      </div>
+      <p class="help" style="margin-top:12px;">종목당 최대투자금 = 시드머니 × (최대손실율 ÷ 손절율). 1유닛 금액 = 종목당 최대투자금 ÷ 총 유닛 수.</p>
+      <div class="grid grid-4" id="calc-out"></div>
+    </div>
+
+    <div class="card">
+      <h2>① 시장 유닛 — 장세판단 <span class="badge">상승장 2unit · 하락장 1unit</span></h2>
+      <p class="help">실시간 시세 연동이 없어 직접 판단해 선택하는 방식입니다. 현재 시장 상황에 따라 시장 유닛이 결정됩니다.</p>
+      <div class="toggle-group">
+        <div class="toggle-btn bull" id="regime-bull" data-regime="bull">상승장(강세장)<span class="sub">2 unit 진입</span></div>
+        <div class="toggle-btn bear" id="regime-bear" data-regime="bear">하락장(약세장)<span class="sub">1 unit 진입</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 종목 유닛 — 점진적 베팅</h2>
+      <p class="help">시작은 무조건 1유닛. 직전 신규 매매가 손익비 1:3(+24% 목표가)에 성공하면 다음 신규 매매의 종목 유닛이 +1, 손절로 실패하면 -1 됩니다 (최소 1유닛). 필요 시 수동으로 조정할 수 있습니다.</p>
+      <div class="flexbetween">
+        <div>
+          <div style="font-size:13px;color:var(--sub);margin-bottom:6px;">다음 신규 매매 종목 유닛</div>
+          <div style="font-size:26px;font-weight:800;" id="level-display">1 unit</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn ghost small" id="level-down">－</button>
+          <button class="btn ghost small" id="level-up">＋</button>
+          <button class="btn ghost small" id="level-reset">1로 초기화</button>
+        </div>
+      </div>
+      <div class="levelbar" id="level-bar"></div>
+    </div>
+
+    <div class="card">
+      <h2>③ 신규 매매 적용 유닛 (① + ②)</h2>
+      <div class="unit-formula">
+        <div class="box"><span id="combo-market">2</span><span class="tag2">시장 유닛</span></div>
+        <div class="op">+</div>
+        <div class="box"><span id="combo-stock">1</span><span class="tag2">종목 유닛</span></div>
+        <div class="op">=</div>
+        <div class="box" style="background:rgba(79,140,255,.15);border:1px solid var(--accent);"><span id="combo-total">3</span><span class="tag2">총 유닛</span></div>
+      </div>
+      <div style="text-align:center;font-size:13px;color:var(--sub);">해당 투자금액: <b id="level-amount" style="color:var(--text)">-</b></div>
+    </div>
+
+    <div class="card">
+      <h2>신규 매매 등록</h2>
+      <div class="row">
+        <div>
+          <label>종목명</label>
+          <input id="pos-name" placeholder="예: 삼성전자" list="cand-name-list">
+          <datalist id="cand-name-list"></datalist>
+        </div>
+        <div>
+          <label>매수가 (원)</label>
+          <input id="pos-buyprice" type="number">
+        </div>
+        <div>
+          <label>사용 유닛 수</label>
+          <input id="pos-units" type="number" min="1">
+        </div>
+        <div>
+          <label>수량 (자동제안, 수정 가능)</label>
+          <input id="pos-qty" type="number">
+        </div>
+        <div>
+          <label>매수일</label>
+          <input id="pos-date" type="date">
+        </div>
+        <div style="flex:0 0 auto;">
+          <button class="btn" id="pos-add">매매 등록</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>매매 기록</h2>
+      <div class="grid grid-4" id="summary-out" style="margin-bottom:16px;"></div>
+      <div class="scroll-x">
+        <table>
+          <thead><tr>
+            <th>종목명</th><th>유닛</th><th>매수가</th><th>수량</th><th>매수금액</th>
+            <th>현재가</th><th>평가금액</th><th>수익률</th><th>손절가</th><th>목표가(+1:3)</th>
+            <th>상태</th><th></th>
+          </tr></thead>
+          <tbody id="pos-table"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="pos-empty" style="display:none;">등록된 매매 기록이 없습니다.</div>
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+/* ============ 공통 유틸 ============ */
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const fmt = n => isFinite(n) ? Math.round(n).toLocaleString('ko-KR') : '-';
+const pct = n => isFinite(n) ? (n>=0?'+':'')+n.toFixed(2)+'%' : '-';
+const todayStr = ()=> new Date().toISOString().slice(0,10);
+
+const store = {
+  get(key, fallback){ try{ const v = localStorage.getItem(key); return v? JSON.parse(v): fallback; }catch(e){ return fallback; } },
+  set(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+};
+
+let candidates  = store.get('kkangto_candidates', []);
+let settings    = store.get('kkangto_settings', {seed:0, risk:2, stop:8, rr:3, units:5});
+let positions   = store.get('kkangto_positions', []);
+let marketState = store.get('kkangto_market', {regime:'bull'});
+let betting     = store.get('kkangto_betting', {stockUnit:1});
+
+// 시장 유닛: 상승장(강세장)=2, 하락장(약세장)=1
+function marketUnit(){ return marketState.regime==='bear' ? 1 : 2; }
+// 종목 유닛(점진적 베팅) 최대값: 총 유닛 - 시장 유닛 최대값(2). 기본 설정(5유닛)이면 3.
+function stockMax(){ return Math.max(1, (parseInt(settings.units)||5) - 2); }
+function combinedUnits(){
+  const stock = Math.min(Math.max(1, betting.stockUnit||1), stockMax());
+  return marketUnit() + stock;
+}
+
+function saveAll(){
+  store.set('kkangto_candidates', candidates);
+  store.set('kkangto_settings', settings);
+  store.set('kkangto_positions', positions);
+  store.set('kkangto_market', marketState);
+  store.set('kkangto_betting', betting);
+}
+
+/* ============ 탭 전환 ============ */
+$$('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    $$('nav button').forEach(b=>b.classList.remove('active'));
+    $$('.page').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    $('#page-'+btn.dataset.page).classList.add('active');
+  });
+});
+
+/* ============ 페이지1: 후보 종목 ============ */
+function renderCandidates(){
+  const tbody = $('#cand-table');
+  tbody.innerHTML = '';
+  $('#cand-count').textContent = candidates.length + '개';
+  $('#cand-empty').style.display = candidates.length? 'none':'block';
+  const dl = $('#cand-name-list'); dl.innerHTML='';
+  candidates.forEach(c=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${c.name}</td>
+      <td>${fmt(c.price)}원</td>
+      <td style="text-align:left;color:var(--sub);">${c.memo||''}</td>
+      <td>${c.date}</td>
+      <td><button class="btn ghost small" data-act="use" data-id="${c.id}">매매로 보내기</button>
+          <button class="btn danger small" data-act="del" data-id="${c.id}">삭제</button></td>`;
+    tbody.appendChild(tr);
+    const opt = document.createElement('option'); opt.value = c.name; dl.appendChild(opt);
+  });
+}
+$('#cand-add').addEventListener('click', ()=>{
+  const name = $('#cand-name').value.trim();
+  const price = parseFloat($('#cand-price').value);
+  const memo = $('#cand-memo').value.trim();
+  if(!name || !price){ alert('종목명과 예상 매매가를 입력하세요.'); return; }
+  candidates.push({id:Date.now(), name, price, memo, date: todayStr()});
+  $('#cand-name').value=''; $('#cand-price').value=''; $('#cand-memo').value='';
+  saveAll(); renderCandidates();
+});
+$('#cand-table').addEventListener('click', e=>{
+  const id = +e.target.dataset.id; if(!id) return;
+  if(e.target.dataset.act==='del'){
+    candidates = candidates.filter(c=>c.id!==id); saveAll(); renderCandidates();
+  } else if(e.target.dataset.act==='use'){
+    const c = candidates.find(c=>c.id===id);
+    $$('nav button').forEach(b=>b.classList.remove('active'));
+    $$('.page').forEach(p=>p.classList.remove('active'));
+    $('nav button[data-page="trading"]').classList.add('active');
+    $('#page-trading').classList.add('active');
+    $('#pos-name').value = c.name;
+    $('#pos-buyprice').value = c.price;
+    updateQtySuggestion();
+  }
+});
+
+/* ============ 페이지2: 자금관리 계산 ============ */
+function calcMaxPerStock(){
+  const seed = parseFloat(settings.seed)||0;
+  const risk = parseFloat(settings.risk)||0;
+  const stop = parseFloat(settings.stop)||0;
+  if(!seed || !stop) return {max:0, unit:0};
+  const max = seed * (risk/100) / (stop/100);
+  const unit = max / (parseFloat(settings.units)||5);
+  return {max, unit};
+}
+function renderCalc(){
+  const {max, unit} = calcMaxPerStock();
+  $('#calc-out').innerHTML = `
+    <div class="stat"><div class="label">종목당 최대투자금 (5유닛 기준)</div><div class="value">${fmt(max)}원</div></div>
+    <div class="stat"><div class="label">1 UNIT 금액 (÷${settings.units||5})</div><div class="value">${fmt(unit)}원</div></div>
+    <div class="stat"><div class="label">목표가 손익비</div><div class="value small">1 : ${settings.rr}</div></div>
+    <div class="stat"><div class="label">현재 적용 총 유닛</div><div class="value small">${combinedUnits()} unit</div></div>`;
+}
+['set-seed','set-risk','set-stop','set-rr','set-units'].forEach(id=>{
+  $('#'+id).addEventListener('input', ()=>{
+    settings = {seed:+$('#set-seed').value, risk:+$('#set-risk').value, stop:+$('#set-stop').value, rr:+$('#set-rr').value, units:+$('#set-units').value};
+    saveAll(); renderCalc(); renderLevel(); updateQtySuggestion();
+  });
+});
+
+/* ============ ① 시장 유닛 (장세판단 토글) ============ */
+function renderMarketToggle(){
+  $('#regime-bull').classList.toggle('active', marketState.regime!=='bear');
+  $('#regime-bear').classList.toggle('active', marketState.regime==='bear');
+}
+['regime-bull','regime-bear'].forEach(id=>{
+  $('#'+id).addEventListener('click', ()=>{
+    marketState.regime = $('#'+id).dataset.regime;
+    saveAll(); renderMarketToggle(); renderLevel(); renderCalc();
+  });
+});
+
+/* ============ ② 종목 유닛 (점진적 베팅) ============ */
+function renderLevel(){
+  const sMax = stockMax();
+  betting.stockUnit = Math.min(Math.max(1, betting.stockUnit||1), sMax);
+  $('#level-display').textContent = betting.stockUnit + ' unit';
+  const bar = $('#level-bar'); bar.innerHTML='';
+  for(let i=1;i<=sMax;i++){
+    const d = document.createElement('div');
+    if(i<=betting.stockUnit) d.classList.add('on');
+    bar.appendChild(d);
+  }
+  const mUnit = marketUnit();
+  const total = mUnit + betting.stockUnit;
+  $('#combo-market').textContent = mUnit;
+  $('#combo-stock').textContent = betting.stockUnit;
+  $('#combo-total').textContent = total;
+  const {unit} = calcMaxPerStock();
+  $('#level-amount').textContent = fmt(unit*total) + '원';
+  $('#pos-units').value = total;
+  updateQtySuggestion();
+}
+$('#level-up').addEventListener('click', ()=>{ betting.stockUnit=Math.min(stockMax(),(betting.stockUnit||1)+1); saveAll(); renderLevel(); renderCalc(); });
+$('#level-down').addEventListener('click', ()=>{ betting.stockUnit=Math.max(1,(betting.stockUnit||1)-1); saveAll(); renderLevel(); renderCalc(); });
+$('#level-reset').addEventListener('click', ()=>{ betting.stockUnit=1; saveAll(); renderLevel(); renderCalc(); });
+
+/* ============ 신규 매매 등록 ============ */
+function updateQtySuggestion(){
+  const buy = parseFloat($('#pos-buyprice').value);
+  const units = parseFloat($('#pos-units').value)|| combinedUnits();
+  const {unit} = calcMaxPerStock();
+  if(buy && unit){
+    const qty = Math.floor((unit*units)/buy);
+    $('#pos-qty').value = qty>0? qty : '';
+  }
+}
+$('#pos-buyprice').addEventListener('input', updateQtySuggestion);
+$('#pos-units').addEventListener('input', updateQtySuggestion);
+if(!$('#pos-date').value) $('#pos-date').value = todayStr();
+
+$('#pos-add').addEventListener('click', ()=>{
+  const name = $('#pos-name').value.trim();
+  const buyPrice = parseFloat($('#pos-buyprice').value);
+  const qty = parseFloat($('#pos-qty').value);
+  const units = parseFloat($('#pos-units').value)||1;
+  const date = $('#pos-date').value || todayStr();
+  if(!name || !buyPrice || !qty){ alert('종목명, 매수가, 수량을 입력하세요.'); return; }
+  const stopPct = parseFloat(settings.stop)||8;
+  const rr = parseFloat(settings.rr)||3;
+  positions.push({
+    id: Date.now(), name, buyPrice, qty, units, date,
+    currentPrice: buyPrice,
+    stopLossPrice: buyPrice*(1-stopPct/100),
+    targetPrice: buyPrice*(1+(stopPct/100)*rr),
+    status: 'open'
+  });
+  $('#pos-name').value=''; $('#pos-buyprice').value=''; $('#pos-qty').value='';
+  saveAll(); renderPositions();
+});
+
+/* ============ 매매 기록 테이블 ============ */
+function renderPositions(){
+  const tbody = $('#pos-table'); tbody.innerHTML='';
+  $('#pos-empty').style.display = positions.length? 'none':'block';
+  let totalBuy=0, totalEval=0;
+  positions.forEach(p=>{
+    const buyAmt = p.buyPrice*p.qty;
+    const evalAmt = p.currentPrice*p.qty;
+    const ret = (p.currentPrice-p.buyPrice)/p.buyPrice*100;
+    totalBuy += buyAmt; totalEval += evalAmt;
+    const tagClass = p.status==='win'?'win':p.status==='loss'?'loss':'open';
+    const tagLabel = p.status==='win'?'익절완료(1:'+settings.rr+')':p.status==='loss'?'손절완료':'진행중';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.name}</td>
+      <td>${p.units}</td>
+      <td>${fmt(p.buyPrice)}</td>
+      <td>${fmt(p.qty)}</td>
+      <td>${fmt(buyAmt)}</td>
+      <td><input type="number" value="${p.currentPrice}" data-id="${p.id}" data-act="price" style="width:90px;display:inline-block;"></td>
+      <td>${fmt(evalAmt)}</td>
+      <td class="${ret>=0?'pos':'neg'}">${pct(ret)}</td>
+      <td>${fmt(p.stopLossPrice)}</td>
+      <td>${fmt(p.targetPrice)}</td>
+      <td><span class="tag ${tagClass}">${tagLabel}</span></td>
+      <td style="display:flex;gap:4px;justify-content:flex-end;">
+        ${p.status==='open'?`<button class="btn green small" data-act="win" data-id="${p.id}">익절(1:3)</button>
+        <button class="btn red small" data-act="loss" data-id="${p.id}">손절</button>`:''}
+        <button class="btn danger small" data-act="del" data-id="${p.id}">삭제</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+  const totalRet = totalBuy? (totalEval-totalBuy)/totalBuy*100 : 0;
+  $('#summary-out').innerHTML = `
+    <div class="stat"><div class="label">총 매수금액</div><div class="value small">${fmt(totalBuy)}원</div></div>
+    <div class="stat"><div class="label">총 평가금액</div><div class="value small">${fmt(totalEval)}원</div></div>
+    <div class="stat"><div class="label">총 평가손익</div><div class="value small ${totalEval-totalBuy>=0?'pos':'neg'}">${fmt(totalEval-totalBuy)}원</div></div>
+    <div class="stat"><div class="label">총 수익률</div><div class="value small ${totalRet>=0?'pos':'neg'}">${pct(totalRet)}</div></div>`;
+}
+$('#pos-table').addEventListener('input', e=>{
+  if(e.target.dataset.act==='price'){
+    const id = +e.target.dataset.id;
+    const p = positions.find(p=>p.id===id);
+    p.currentPrice = parseFloat(e.target.value)||p.buyPrice;
+    saveAll(); renderPositions();
+  }
+});
+$('#pos-table').addEventListener('click', e=>{
+  const id = +e.target.dataset.id; if(!id) return;
+  const p = positions.find(p=>p.id===id);
+  if(e.target.dataset.act==='del'){
+    positions = positions.filter(p=>p.id!==id);
+  } else if(e.target.dataset.act==='win'){
+    p.status='win';
+    betting.stockUnit = Math.min(stockMax(), (betting.stockUnit||1)+1);
+  } else if(e.target.dataset.act==='loss'){
+    p.status='loss';
+    betting.stockUnit = Math.max(1, (betting.stockUnit||1)-1);
+  }
+  saveAll(); renderPositions(); renderLevel(); renderCalc();
+});
+
+/* ============ 초기화 ============ */
+function initSettingsForm(){
+  $('#set-seed').value = settings.seed||'';
+  $('#set-risk').value = settings.risk||2;
+  $('#set-stop').value = settings.stop||8;
+  $('#set-rr').value = settings.rr||3;
+  $('#set-units').value = settings.units||5;
+}
+initSettingsForm();
+renderCandidates();
+renderMarketToggle();
+renderLevel();
+renderCalc();
+renderPositions();
+</script>
+</body>
+</html>
