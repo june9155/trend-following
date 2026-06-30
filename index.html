@@ -272,7 +272,36 @@ const store = {
   set(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
 };
 
-let candidates  = store.get('kkangto_candidates', []);
+/* ============ Supabase 설정 ============ */
+const SB_URL = 'https://nfwofjufncmwuwcbaudu.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5md29manVmbmNtd3V3Y2JhdWR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4MjYzOTEsImV4cCI6MjA5ODQwMjM5MX0.E8oK6_6HbZVgYngwBP4jOL6pMkQktMGwTiVvewSK6YU';
+const sbH = { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+
+async function sbGet(path) {
+  const res = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: sbH });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+async function sbInsert(table, data) {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}`, { method:'POST', headers: sbH, body: JSON.stringify(data) });
+  if (!res.ok) throw new Error(await res.text());
+}
+async function sbDelete(table, query) {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}?${query}`, { method:'DELETE', headers: sbH });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+async function loadCandidates() {
+  try {
+    candidates = await sbGet('candidates?order=id');
+    renderCandidates();
+  } catch(e) {
+    console.error('후보 종목 로드 실패:', e.message);
+    renderCandidates();
+  }
+}
+
+let candidates  = [];
 let settings    = store.get('kkangto_settings', {seed:0, risk:2, stop:8, rr:3, units:5});
 let positions   = store.get('kkangto_positions', []);
 let marketState = store.get('kkangto_market', {regime:'bull'});
@@ -288,7 +317,6 @@ function combinedUnits(){
 }
 
 function saveAll(){
-  store.set('kkangto_candidates', candidates);
   store.set('kkangto_settings', settings);
   store.set('kkangto_positions', positions);
   store.set('kkangto_market', marketState);
@@ -326,20 +354,28 @@ function renderCandidates(){
     const opt = document.createElement('option'); opt.value = c.name; dl.appendChild(opt);
   });
 }
-$('#cand-add').addEventListener('click', ()=>{
+$('#cand-add').addEventListener('click', async ()=>{
   const name = $('#cand-name').value.trim();
   const code = $('#cand-code').value.trim();
   const price = parseFloat($('#cand-price').value);
   const memo = $('#cand-memo').value.trim();
   if(!name || !price){ alert('종목명과 예상 매매가를 입력하세요.'); return; }
-  candidates.push({id:Date.now(), name, code, price, memo, date: todayStr()});
-  $('#cand-name').value=''; $('#cand-code').value=''; $('#cand-price').value=''; $('#cand-memo').value='';
-  saveAll(); renderCandidates();
+  const item = {id: Date.now(), name, code, price, memo, date: todayStr()};
+  try {
+    await sbInsert('candidates', item);
+    candidates.push(item);
+    $('#cand-name').value=''; $('#cand-code').value=''; $('#cand-price').value=''; $('#cand-memo').value='';
+    renderCandidates();
+  } catch(e) { alert('저장 실패: ' + e.message); }
 });
-$('#cand-table').addEventListener('click', e=>{
+$('#cand-table').addEventListener('click', async e=>{
   const id = +e.target.dataset.id; if(!id) return;
   if(e.target.dataset.act==='del'){
-    candidates = candidates.filter(c=>c.id!==id); saveAll(); renderCandidates();
+    try {
+      await sbDelete('candidates', `id=eq.${id}`);
+      candidates = candidates.filter(c=>c.id!==id);
+      renderCandidates();
+    } catch(e) { alert('삭제 실패: ' + e.message); }
   } else if(e.target.dataset.act==='use'){
     const c = candidates.find(c=>c.id===id);
     $$('nav button').forEach(b=>b.classList.remove('active'));
@@ -558,7 +594,7 @@ function initSettingsForm(){
   $('#set-units').value = settings.units||5;
 }
 initSettingsForm();
-renderCandidates();
+loadCandidates();
 renderMarketToggle();
 renderLevel();
 renderCalc();
